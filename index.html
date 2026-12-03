@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TropSplit — split group costs</title>
+  <meta name="description" content="Split trip and dinner costs with friends. Add who paid what, in any currency, and see who owes whom in as few payments as possible.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F6F4EE" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121615" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="TropSplit — split group costs">
+  <meta property="og:description" content="Who owes whom after a trip or a dinner, settled in as few payments as possible.">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // apply the saved theme before first paint (no flash)
+    try { if (window.top !== window.self) throw 0; var t = (JSON.parse(localStorage.getItem("tropsplit.v1")) || {}).theme; if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <a class="brand" href="./" aria-label="TropSplit home">
+        <img src="logo.svg" alt="" width="30" height="30">
+        <span>TropSplit</span>
+      </a>
+
+      <div class="group-switch" id="groupSwitch" hidden>
+        <label class="sr" for="groupSelect">Group</label>
+        <select id="groupSelect" class="select"></select>
+        <button class="btn btn-ghost btn-sm" id="newGroupBtn" type="button">+ New group</button>
+      </div>
+
+      <div class="top-actions">
+        <div class="menu-wrap">
+          <button class="btn btn-ghost btn-sm" id="menuBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="mainMenu"><span class="menu-text">Import / export</span>
+            <svg class="menu-dots" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>
+            <svg class="menu-chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="menu" id="mainMenu" role="menu" hidden>
+            <p class="menu-label">Import</p>
+            <button role="menuitem" type="button" data-act="import-tt">From TravelTropia</button>
+            <button role="menuitem" type="button" data-act="import-file">TropSplit backup (.json)…</button>
+            <p class="menu-label">This group</p>
+            <button role="menuitem" type="button" data-act="trally" data-needs-group>Send to Trally</button>
+            <button role="menuitem" type="button" data-act="csv" data-needs-group>Download CSV (Excel / Sheets)</button>
+            <button role="menuitem" type="button" data-act="copy" data-needs-group>Copy summary as text</button>
+            <button role="menuitem" type="button" data-act="share" data-needs-group>Copy share link</button>
+            <p class="menu-label">Everything</p>
+            <button role="menuitem" type="button" data-act="backup">Back up all groups (.json)</button>
+            <button role="menuitem" type="button" data-act="delete-group" data-needs-group class="danger">Delete this group…</button>
+          </div>
+        </div>
+        <button class="icon-btn" id="themeBtn" type="button" title="Theme"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <!-- Welcome (no groups yet) -->
+    <section id="welcome" class="welcome" hidden>
+      <div class="welcome-text">
+        <p class="eyebrow">Split group costs</p>
+        <h1>Who owes whom, sorted in a minute.</h1>
+        <p class="lead">Add what everyone paid on a trip or a dinner, in any currency. TropSplit works out the balances and the fewest payments to settle up.</p>
+        <div class="cta">
+          <button class="btn btn-primary btn-lg" type="button" data-act="new-group">Start a group</button>
+          <button class="btn btn-ghost btn-lg" type="button" data-act="example">Try an example</button>
+        </div>
+        <p class="small">Free, no account. Your data stays in this browser. Coming from TravelTropia? <button class="linklike" type="button" data-act="import-tt">Import a trip</button>.</p>
+      </div>
+      <ol class="steps">
+        <li><span>1</span><div><b>Add people</b><p>Everyone in the trip or at the table.</p></div></li>
+        <li><span>2</span><div><b>Log expenses</b><p>Who paid, how much, and who it was for — split equally, by shares or by exact amounts.</p></div></li>
+        <li><span>3</span><div><b>Settle up</b><p>See the shortest list of payments, mark them as paid, and export to Trally or a spreadsheet.</p></div></li>
+      </ol>
+    </section>
+
+    <!-- Group view -->
+    <section id="groupView" hidden>
+      <div class="group-head">
+        <div>
+          <h1 id="groupName" class="group-title"></h1>
+          <p class="muted" id="groupMeta"></p>
+        </div>
+        <div class="group-head-actions">
+          <button class="btn btn-ghost" type="button" id="editGroupBtn">Edit group</button>
+          <button class="btn btn-primary" type="button" id="addExpenseBtn">+ Add expense</button>
+        </div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="layout">
+        <div class="col-main">
+          <section class="card" aria-labelledby="expTitle">
+            <div class="card-head">
+              <h2 id="expTitle">Expenses</h2>
+              <div class="card-tools">
+                <label class="sr" for="filterInput">Search expenses</label>
+                <input id="filterInput" class="input input-sm" type="search" placeholder="Search…">
+              </div>
+            </div>
+            <div id="expenseList"></div>
+          </section>
+        </div>
+
+        <aside class="col-side">
+          <section class="card" aria-labelledby="peopleTitle">
+            <div class="card-head"><h2 id="peopleTitle">People</h2></div>
+            <ul class="people" id="people"></ul>
+            <form id="addPersonForm" class="inline-form" autocomplete="off">
+              <label class="sr" for="personInput">Name</label>
+              <input id="personInput" class="input" placeholder="Add a person" maxlength="40">
+              <button class="btn btn-ghost" type="submit">Add</button>
+            </form>
+          </section>
+
+          <section class="card" aria-labelledby="balTitle">
+            <div class="card-head"><h2 id="balTitle">Balances</h2></div>
+            <div id="balances"></div>
+          </section>
+
+          <section class="card settle-card" aria-labelledby="settleTitle">
+            <div class="card-head"><h2 id="settleTitle">Settle up</h2></div>
+            <div id="settle"></div>
+          </section>
+
+          <section class="card" aria-labelledby="expoTitle">
+            <div class="card-head"><h2 id="expoTitle">Export</h2></div>
+            <div class="export-grid">
+              <button class="btn btn-ghost" type="button" data-act="trally">Send to Trally</button>
+              <button class="btn btn-ghost" type="button" data-act="csv">CSV</button>
+              <button class="btn btn-ghost" type="button" data-act="copy">Copy text</button>
+              <button class="btn btn-ghost" type="button" data-act="share">Share link</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-in">
+      <div>
+        <b>Part of the Trop family</b>
+        <p class="small">Plan the trip in <a href="https://febolukbasi.github.io/TravelTropia/" target="_blank" rel="noopener">TravelTropia</a>, split the costs here, and keep the list in <a href="https://febolukbasi.github.io/Trally/" target="_blank" rel="noopener">Trally</a>.</p>
+      </div>
+      <p class="small">Your data stays in this browser. Exchange rates by <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a>. Made by Trop©</p>
+    </div>
+  </footer>
+
+  <!-- Expense dialog -->
+  <dialog id="expenseDialog" class="dialog" aria-labelledby="expDlgTitle">
+    <form id="expenseForm" method="dialog" novalidate>
+      <div class="dlg-head">
+        <h2 id="expDlgTitle">Add expense</h2>
+        <div class="seg" role="radiogroup" aria-label="Type">
+          <label><input type="radio" name="kind" value="expense" checked><span>Expense</span></label>
+          <label><input type="radio" name="kind" value="transfer"><span>Payment</span></label>
+        </div>
+      </div>
+
+      <div class="dlg-body">
+        <div class="field" data-for="expense">
+          <label for="fTitle">Description</label>
+          <input id="fTitle" class="input" maxlength="80" placeholder="e.g. Dinner at Tasca do Chico">
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <label for="fAmount">Amount</label>
+            <input id="fAmount" class="input num" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div class="field">
+            <label for="fCurrency">Currency</label>
+            <select id="fCurrency" class="select"></select>
+          </div>
+        </div>
+
+        <div class="rate-row" id="rateRow" hidden>
+          <label for="fRate" id="rateLabel">1 USD =</label>
+          <input id="fRate" class="input num input-sm" inputmode="decimal">
+          <span id="rateCur">EUR</span>
+          <button class="btn btn-ghost btn-sm" type="button" id="fetchRateBtn">Use today's rate</button>
+          <span class="muted small" id="rateHint"></span>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <label for="fPaidBy" id="paidByLabel">Paid by</label>
+            <select id="fPaidBy" class="select"></select>
+          </div>
+          <div class="field" data-for="transfer" hidden>
+            <label for="fTo">Paid to</label>
+            <select id="fTo" class="select"></select>
+          </div>
+          <div class="field" data-for="expense">
+            <label for="fCategory">Category</label>
+            <select id="fCategory" class="select"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fDate">Date</label>
+          <input id="fDate" class="input" type="date">
+        </div>
+
+        <fieldset class="split" data-for="expense">
+          <legend>Split</legend>
+          <div class="seg seg-full" role="radiogroup" aria-label="Split method">
+            <label><input type="radio" name="mode" value="equal" checked><span>Equally</span></label>
+            <label><input type="radio" name="mode" value="shares"><span>By shares</span></label>
+            <label><input type="radio" name="mode" value="exact"><span>Exact amounts</span></label>
+          </div>
+          <div id="splitRows" class="split-rows"></div>
+          <p class="split-note small" id="splitNote" aria-live="polite"></p>
+        </fieldset>
+
+        <p class="form-error" id="formError" role="alert"></p>
+      </div>
+
+      <div class="dlg-foot">
+        <button class="btn btn-danger-ghost" type="button" id="deleteExpenseBtn" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+        <button class="btn btn-primary" type="submit" id="saveExpenseBtn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Generic dialog (confirm / prompt / pick) -->
+  <dialog id="modal" class="dialog dialog-sm" aria-labelledby="modalTitle">
+    <form method="dialog" id="modalForm">
+      <div class="dlg-head"><h2 id="modalTitle"></h2></div>
+      <div class="dlg-body" id="modalBody"></div>
+      <div class="dlg-foot" id="modalFoot"></div>
+    </form>
+  </dialog>
+
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
